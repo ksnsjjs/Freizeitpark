@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mein Freizeitpark</title>
+<meta name="claude:search" content="Mein Freizeitpark ist ein Tycoon-Spiel. Man kauft und verbessert Attraktionen, stellt Personal ein, sammelt Geld und eröffnet den Park neu, um Sterne zu verdienen. Ein Aufbauspiel zum langen Spielen.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light;--bg:#dff3ff;--karte:#fff;--ink:#1d2350;--akz:#e0457b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141a3a;--karte:#222a55;--ink:#f1f3ff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141a3a;--karte:#222a55;--ink:#f1f3ff}
+body{margin:0 auto;max-width:640px;padding:12px;background:var(--bg);color:var(--ink);font:600 16px system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:6px 0;text-align:center;z-index:2}
+#geld{font-size:34px}
+#park{font-size:26px;min-height:64px;background:#7fce6a;border-radius:14px;padding:8px;word-break:break-all}
+.k{display:flex;gap:10px;align-items:center;background:var(--karte);border-radius:14px;padding:10px;margin:8px 0}
+.k>span{font-size:34px}.k>div{flex:1}
+small{display:block;opacity:.75}
+button{font:inherit;border:0;border-radius:10px;background:var(--akz);color:#fff;padding:10px;min-width:96px}
+button:disabled{opacity:.4}
+#ballon{position:fixed;font-size:56px;display:none;z-index:3}
+</style>
+</head>
+<body>
+<header><div id="geld"></div><div id="info"></div><div id="ziel"></div></header>
+<div id="park"></div>
+<div class="k"><span>🎟️</span><div>Eintritt kassieren<small id="klick"></small></div><button id="kasse">Kassieren</button></div>
+<div id="liste"></div>
+<div class="k"><span>⭐</span><div>Park neu eröffnen<small id="neu"></small></div><button id="prestige">Neu eröffnen</button></div>
+<div id="ballon">🎈</div>
+<script>
+const $=id=>document.getElementById(id);
+// Symbol, Name, Preis, Einnahme pro Sekunde
+const A=[['🍭','Zuckerwatte',15,1],['🎠','Karussell',120,6],['🍿','Popcornstand',1100,40],['🚂','Parkbahn',9000,220],['🎡','Riesenrad',80000,1300],['🏰','Geisterschloss',7e5,8000],['🎢','Achterbahn',6e6,50000],['🌊','Wasserpark',6e7,360000],['🚀','Raketenturm',8e8,3e6],['🛸','Weltraumzone',1.2e10,3e7]];
+let s={geld:0,gesamt:0,n:A.map(()=>0),m:A.map(()=>false),sterne:0,zeit:Date.now(),arm:false};
+try{Object.assign(s,JSON.parse(localStorage.getItem('park')))}catch(e){}
+const zahl=x=>{const e=['',' Tsd.',' Mio.',' Mrd.',' Bio.',' Brd.',' Trio.'];let i=0;while(x>=1000&&i<6){x/=1000;i++}return (i?x.toFixed(2):Math.floor(x))+e[i]};
+const preis=i=>Math.ceil(A[i][2]*1.15**s.n[i]);
+const bonus=()=>1+s.sterne*.1;
+// alle 25 Stück verdoppelt sich die Einnahme, Personal verdoppelt noch einmal
+const ertrag=i=>A[i][3]*s.n[i]*2**Math.floor(s.n[i]/25)*(s.m[i]?2:1)*bonus();
+const proSek=()=>A.reduce((a,_,i)=>a+ertrag(i),0);
+const klickwert=()=>Math.max(1,proSek()*.05)*bonus();
+const neueSterne=()=>Math.max(0,Math.floor(Math.sqrt(s.gesamt/1e6))-s.sterne);
+const plus=x=>{s.geld+=x;s.gesamt+=x};
+const karten=A.map(([bild,name],i)=>{
+  const d=document.createElement('div');d.className='k';
+  d.innerHTML=`<span>${bild}</span><div>${name}<small></small></div><button></button><button></button>`;
+  const[k,p]=d.querySelectorAll('button');
+  k.onclick=()=>{if(s.geld>=preis(i)){s.geld-=preis(i);s.n[i]++;malen()}};
+  p.onclick=()=>{const c=A[i][2]*40;if(s.geld>=c&&!s.m[i]){s.geld-=c;s.m[i]=true;malen()}};
+  $('liste').append(d);return{d,t:d.querySelector('small'),k,p};
+});
+function malen(){
+  $('geld').textContent=zahl(s.geld)+' €';
+  $('info').textContent=zahl(proSek())+' € pro Sekunde  |  ⭐ '+s.sterne;
+  const ziele=[10,25,50,100,200,500],summe=s.n.reduce((a,b)=>a+b,0),z=ziele.find(x=>summe<x);
+  $('ziel').textContent=z?'Ziel: '+z+' Attraktionen ('+summe+')':'Du bist eine Park-Legende!';
+  karten.forEach((c,i)=>{
+    c.d.style.display=i==0||s.n[i-1]>0||s.n[i]>0?'flex':'none';
+    c.t.textContent=s.n[i]+' Stück | '+zahl(ertrag(i))+' €/s | ×2 bei '+(Math.floor(s.n[i]/25)+1)*25;
+    c.k.textContent=zahl(preis(i))+' €';c.k.disabled=s.geld<preis(i);
+    c.p.textContent=s.m[i]?'Personal ✓':'Personal '+zahl(A[i][2]*40);c.p.disabled=s.m[i]||s.geld<A[i][2]*40;
+  });
+  $('park').textContent=A.map((a,i)=>a[0].repeat(Math.min(6,Math.ceil(s.n[i]/5)))).join('')||'Dein Park ist noch leer 🌳🌳';
+  $('klick').textContent='+'+zahl(klickwert())+' € pro Tipp';
+  $('neu').textContent='Neustart mit +'+neueSterne()+' ⭐ (je 10 % mehr Geld, für immer)';
+  $('prestige').disabled=neueSterne()<1;
+}
+$('kasse').onclick=()=>{plus(klickwert());malen()};
+$('prestige').onclick=()=>{
+  const b=$('prestige');
+  if(!s.arm){s.arm=true;b.textContent='Sicher?';setTimeout(()=>{s.arm=false;b.textContent='Neu eröffnen'},3000);return}
+  s.sterne+=neueSterne();s.geld=0;s.n=A.map(()=>0);s.m=A.map(()=>false);s.arm=false;b.textContent='Neu eröffnen';speichern();malen();
+};
+function speichern(){try{localStorage.setItem('park',JSON.stringify(s))}catch(e){}}
+function tick(){
+  const jetzt=Date.now(),dauer=Math.min((jetzt-s.zeit)/1000,28800);s.zeit=jetzt;
+  plus(proSek()*dauer);malen();speichern();
+}
+const ballon=$('ballon');
+setInterval(()=>{ballon.style.left=10+Math.random()*70+'%';ballon.style.top=30+Math.random()*50+'%';ballon.style.display='block';setTimeout(()=>ballon.style.display='none',6000)},45000);
+ballon.onclick=()=>{plus(Math.max(50,proSek()*60));ballon.style.display='none';malen()};
+tick();setInterval(tick,500);
+if('serviceWorker' in navigator)try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
